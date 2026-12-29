@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Lo Specchio — Viaggio Mentale</title>
+  <style>
+    :root {
+      --bg-a: #090d1f;
+      --bg-b: #1a1336;
+      --ink: #f4f6ff;
+      --muted: rgba(244, 246, 255, 0.72);
+      --accent: #7ce8ff;
+      --accent-2: #ffd180;
+      --danger: #ff7a90;
+      --panel: rgba(12, 16, 36, 0.62);
+      --border: rgba(255, 255, 255, 0.14);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      color: var(--ink);
+      background: radial-gradient(circle at 20% 15%, var(--bg-b), var(--bg-a) 72%);
+      transition: background 1.4s ease;
+    }
+
+    canvas#bg {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      touch-action: none;
+    }
+
+    .hud {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 3;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 18px;
+      pointer-events: none;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .steps {
+      display: flex;
+      gap: 6px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(10px);
+      padding: 6px 10px;
+      border-radius: 999px;
+    }
+
+    .step-dot {
+      width: 24px;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.18);
+      transition: all 0.35s ease;
+    }
+    .step-dot.done { background: var(--accent); }
+    .step-dot.active { background: var(--accent-2); width: 34px; }
+
+    button {
+      font: inherit;
+      color: var(--ink);
+      background: var(--panel);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(10px);
+      border-radius: 999px;
+      padding: 8px 14px;
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease;
+    }
+    button:hover { border-color: rgba(255, 255, 255, 0.36); }
+    button:active { transform: scale(0.96); }
+    button.primary {
+      background: linear-gradient(135deg, rgba(124, 232, 255, 0.28), rgba(255, 209, 128, 0.26));
+      border-color: rgba(255, 255, 255, 0.38);
+      font-weight: 600;
+    }
+
+    .stage {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 72px 18px 24px;
+      pointer-events: none;
+    }
+
+    .card {
+      width: min(560px, 100%);
+      max-height: 100%;
+      overflow-y: auto;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(14px);
+      border-radius: 24px;
+      padding: 26px 24px;
+      text-align: center;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+      pointer-events: auto;
+    }
+
+    .tag {
+      display: inline-block;
+      font-size: 12px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 8px;
+    }
+
+    h1, h2 {
+      margin: 0 0 10px;
+      font-weight: 650;
+      line-height: 1.2;
+    }
+    h1 { font-size: clamp(28px, 6vw, 38px); }
+    h2 { font-size: clamp(22px, 5vw, 28px); }
+
+    p {
+      margin: 0 0 16px;
+      color: var(--muted);
+      line-height: 1.55;
+      font-size: 15px;
+    }
+
+    .arena {
+      position: relative;
+      width: 100%;
+      height: 310px;
+      border-radius: 18px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(5, 8, 20, 0.45);
+      overflow: hidden;
+      margin: 12px 0 16px;
+      touch-action: none;
+    }
+
+    .status-line {
+      font-size: 14px;
+      color: var(--accent-2);
+      min-height: 22px;
+      margin-bottom: 10px;
+      font-weight: 500;
+    }
+
+    .orb {
+      position: absolute;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      cursor: pointer;
+      transition: box-shadow 0.2s ease;
+    }
+
+    .orb.light {
+      width: 58px;
+      height: 58px;
+      background: radial-gradient(circle at 35% 30%, #ffffff, #7ce8ff 55%, rgba(124, 232, 255, 0.15) 100%);
+      box-shadow: 0 0 24px rgba(124, 232, 255, 0.7);
+    }
+
+    .orb.thought {
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: rgba(255, 122, 144, 0.18);
+      border: 1px solid rgba(255, 122, 144, 0.48);
+      color: #ffd6de;
+      font-size: 12px;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
+    .breath-ring {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 210px;
+      height: 210px;
+      border-radius: 50%;
+      border: 1.5px dashed rgba(124, 232, 255, 0.45);
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+
+    .breath-sphere {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 84px;
+      height: 84px;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      background: radial-gradient(circle at 35% 30%, #e8fbff, #5ad6c8 65%, rgba(90, 214, 200, 0.2));
+      box-shadow: 0 0 36px rgba(90, 214, 200, 0.55);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #071722;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .center-zone {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 128px;
+      height: 128px;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      border: 1px dashed rgba(255, 255, 255, 0.25);
+      pointer-events: none;
+    }
+
+    .stone {
+      position: absolute;
+      width: 126px;
+      padding: 10px 12px;
+      border-radius: 16px;
+      background: linear-gradient(145deg, #3c3a52, #1e1d2b);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: #e7e5f5;
+      font-size: 12px;
+      line-height: 1.3;
+      transform: translate(-50%, -50%);
+      cursor: grab;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+      touch-action: none;
+    }
+    .stone.dragging { cursor: grabbing; scale: 1.06; z-index: 5; }
+    .stone.cleared { opacity: 0; pointer-events: none; transition: opacity 0.4s ease; }
+
+    .choices {
+      display: grid;
+      gap: 10px;
+      text-align: left;
+      margin: 14px 0 18px;
+    }
+    .choice-btn {
+      width: 100%;
+      border-radius: 16px;
+      padding: 14px 16px;
+      text-align: left;
+      background: rgba(255, 255, 255, 0.05);
+    }
+    .choice-btn:hover {
+      background: rgba(124, 232, 255, 0.14);
+      border-color: var(--accent);
+    }
+
+    .input-row {
+      display: flex;
+      gap: 8px;
+      margin: 12px 0 16px;
+    }
+    input[type="text"] {
+      flex: 1;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--ink);
+      padding: 10px 14px;
+      font: inherit;
+      outline: none;
+    }
+    input[type="text"]:focus { border-color: var(--accent); }
+
+    .profile-box {
+      padding: 18px;
+      border-radius: 18px;
+      background: linear-gradient(145deg, rgba(124, 232, 255, 0.12), rgba(255, 209, 128, 0.12));
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      margin: 14px 0 18px;
+      text-align: left;
+    }
+    .profile-title {
+      font-size: 21px;
+      font-weight: 700;
+      color: var(--accent-2);
+      margin-bottom: 6px;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: center;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="bg"></canvas>
+
+  <div class="hud">
+    <div class="steps" aria-label="Progresso missioni">
+      <div class="step-dot" id="dot-0"></div>
+      <div class="step-dot" id="dot-1"></div>
+      <div class="step-dot" id="dot-2"></div>
+      <div class="step-dot" id="dot-3"></div>
+    </div>
+    <div class="hud-group">
+      <button id="audioBtn" type="button">Audio: Off</button>
+      <button id="resetBtn" type="button">Ricomincia</button>
+    </div>
+  </div>
+
+  <main class="stage">
+    <section class="card" id="card"></section>
+  </main>
+
+  <script>
+    // --- Audio ambientale sintetizzato (Web Audio API) ---
+    const AudioEngine = (() => {
+      let ctx = null, master = null, enabled = false;
+      function init() {
+        if (ctx) return;
+        const AC = window.AudioContext || window.webkitAudioContext;
+        ctx = new AC();
+        master = ctx.createGain();
+        master.gain.value = 0.08;
+        master.connect(ctx.destination);
+
+        [146.83, 220.0, 293.66].forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = i === 1 ? "triangle" : "sine";
+          osc.frequency.value = freq;
+          g.gain.value = i === 0 ? 0.45 : 0.2;
+          osc.connect(g);
+          g.connect(master);
+          osc.start();
+        });
+      }
+      function toggle() {
+        init();
+        if (ctx.state === "suspended") ctx.resume();
+        enabled = !enabled;
+        master.gain.setTargetAtTime(enabled ? 0.08 : 0.0001, ctx.currentTime, 0.15);
+        return enabled;
+      }
+      function chime(freq = 523.25, dur = 0.25) {
+        if (!enabled || !ctx) return;
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, ctx.currentTime);
+        g.gain.setValueAtTime(0.001, ctx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.14, ctx.currentTime + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + dur);
+        osc.connect(g);
+        g.connect(master);
+        osc.start();
+        osc.stop(ctx.currentTime + dur + 0.03);
+      }
+      return { toggle, chime };
+    })();
+
+    // --- Particelle di sfondo ---
+    const canvas = document.getElementById("bg");
+    const ctx2d = canvas.getContext("2d");
+    let W = 0, H = 0, pointer = { x: -999, y: -999 }, boost = 1;
+    const particles = Array.from({ length: 65 }, () => ({
+      x: Math.random(), y: Math.random(),
+      r: 1 + Math.random() * 2.4,
+      vx: (Math.random() - 0.5) * 0.0004,
+      vy: (Math.random() - 0.5) * 0.0004,
+      a: 0.2 + Math.random() * 0.55
+    }));
+
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = canvas.width = Math.floor(innerWidth * dpr);
+      H = canvas.height = Math.floor(innerHeight * dpr);
+      ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    window.addEventListener("pointermove", (e) => { pointer.x = e.clientX; pointer.y = e.clientY; });
+    window.addEventListener("pointerdown", (e) => { pointer.x = e.clientX; pointer.y = e.clientY; boost = 1.8; });
+    window.addEventListener("pointerup", () => { boost = 1; });
+
+    function drawBg() {
+      const vw = innerWidth, vh = innerHeight;
+      ctx2d.clearRect(0, 0, vw, vh);
+      for (const p of particles) {
+        p.x = (p.x + p.vx * boost + 1) % 1;
+        p.y = (p.y + p.vy * boost + 1) % 1;
+        let px = p.x * vw, py = p.y * vh;
+        const dx = px - pointer.x, dy = py - pointer.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 130 && dist > 1) {
+          px += (dx / dist) * (130 - dist) * 0.14;
+          py += (dy / dist) * (130 - dist) * 0.14;
+        }
+        ctx2d.beginPath();
+        ctx2d.arc(px, py, p.r * (boost > 1 ? 1.25 : 1), 0, Math.PI * 2);
+        ctx2d.fillStyle = `rgba(175, 236, 255, ${p.a})`;
+        ctx2d.fill();
+      }
+      requestAnimationFrame(drawBg);
+    }
+    drawBg();
+
+    // --- Stato del gioco ---
+    const card = document.getElementById("card");
+    const audioBtn = document.getElementById("audioBtn");
+    const resetBtn = document.getElementById("resetBtn");
+
+    let state = {
+      step: -1, // -1 intro, 0..3 missioni, 4 finale
+      name: "",
+      valueChoice: null,
+      scores: { presenza: 0, calma: 0, leggerezza: 0 }
+    };
+    let cleanupTimer = null;
+
+    const themes = [
+      ["#151c3f", "#080b1a"],
+      ["#0e353d", "#071624"],
+      ["#2a1a3d", "#0c0b1e"],
+      ["#38261d", "#120d1d"]
+    ];
+
+    function setTheme(idx) {
+      const t = themes[idx] || ["#1a1336", "#090d1f"];
+      document.documentElement.style.setProperty("--bg-b", t[0]);
+      document.documentElement.style.setProperty("--bg-a", t[1]);
+    }
+
+    function updateDots() {
+      for (let i = 0; i < 4; i++) {
+        const dot = document.getElementById("dot-" + i);
+        dot.className = "step-dot" + (i < state.step ? " done" : i === state.step ? " active" : "");
+      }
+    }
+
+    function clearTimers() {
+      if (cleanupTimer) { clearInterval(cleanupTimer); clearTimeout(cleanupTimer); cleanupTimer = null; }
+    }
+
+    function render() {
+      clearTimers();
+      updateDots();
+      if (state.step === -1) return renderIntro();
+      if (state.step === 0) return renderMissionAttention();
+      if (state.step === 1) return renderMissionBreath();
+      if (state.step === 2) return renderMissionStones();
+      if (state.step === 3) return renderMissionValues();
+      return renderFinal();
+    }
+
+    function renderIntro() {
+      setTheme(0);
+      card.innerHTML = `
+        <div class="tag">Viaggio mentale · 3–5 minuti</div>
+        <h1>Lo Specchio</h1>
+        <p>In questo gioco il protagonista sei tu. Supera 4 brevi missioni psicologiche per attraversare il rumore, regolare il respiro, alleggerire il peso e scoprire il tuo riflesso.</p>
+        <div class="input-row">
+          <input id="nameInput" type="text" maxlength="24" placeholder="Nome o nickname (opzionale)" value="${state.name.replace(/"/g, "&quot;")}" />
+        </div>
+        <div class="actions">
+          <button class="primary" id="startBtn" type="button">Inizia il viaggio</button>
+        </div>
+      `;
+      document.getElementById("startBtn").onclick = () => {
+        state.name = document.getElementById("nameInput").value.trim();
+        state.step = 0;
+        AudioEngine.chime(440, 0.25);
+        render();
+      };
+    }
+
+    function renderMissionAttention() {
+      setTheme(0);
+      let caught = 0;
+      const goal = 6;
+      const thoughts = ["E se...", "Troppo tardi", "Dovrei...", "Non basta", "E adesso?"];
+      card.innerHTML = `
+        <div class="tag">Missione 1 di 4 · Attenzione</div>
+        <h2>Qui e Ora</h2>
+        <p>I pensieri intrusivi scorrono sullo schermo. Tocca solo le <strong>sfere di luce calme</strong> per diradare la nebbia.</p>
+        <div class="status-line" id="attStatus">Sfere raccolte: 0 / ${goal}</div>
+        <div class="arena" id="arena"></div>
+      `;
+      const arena = document.getElementById("arena");
+      const status = document.getElementById("attStatus");
+
+      function spawnRound() {
+        if (caught >= goal) return;
+        arena.innerHTML = "";
+        const w = arena.clientWidth || 320;
+        const h = arena.clientHeight || 310;
+
+        for (let i = 0; i < 2; i++) {
+          const orb = document.createElement("div");
+          orb.className = "orb light";
+          orb.style.left = (48 + Math.random() * (w - 96)) + "px";
+          orb.style.top = (48 + Math.random() * (h - 96)) + "px";
+          orb.onclick = () => {
+            caught++;
+            state.scores.presenza++;
+            AudioEngine.chime(520 + caught * 45, 0.2);
+            status.textContent = `Sfere raccolte: ${Math.min(caught, goal)} /${goal}`;
+            orb.remove();
+            if (caught >= goal) {
+              clearTimers();
+              status.textContent = "Attenzione ancorata. Sblocco Missione 2...";
+              cleanupTimer = setTimeout(() => { state.step = 1; render(); }, 750);
+            }
+          };
+          arena.appendChild(orb);
+        }
+
+        for (let i = 0; i < 3; i++) {
+          const t = document.createElement("div");
+          t.className = "orb thought";
+          t.textContent = thoughts[Math.floor(Math.random() * thoughts.length)];
+          t.style.left = (60 + Math.random() * (w - 120)) + "px";
+          t.style.top = (36 + Math.random() * (h - 72)) + "px";
+          arena.appendChild(t);
+        }
+      }
+      spawnRound();
+      cleanupTimer = setInterval(spawnRound, 1550);
+    }
+
+    function renderMissionBreath() {
+      setTheme(1);
+      let cycles = 0;
+      const goal = 3;
+      let holding = false, phase = "in", scale = 1, wasExpanded = false;
+
+      card.innerHTML = `
+        <div class="tag">Missione 2 di 4 · Regolazione</div>
+        <h2>Il Respiro</h2>
+        <p><strong>Tieni premuto</strong> sulla sfera mentre si espande (inspira), poi <strong>rilascia</strong> quando si ritrae (espira).</p>
+        <div class="status-line" id="brStatus">Cicli completati: 0 / ${goal}</div>
+        <div class="arena">
+          <div class="breath-ring"></div>
+          <div class="breath-sphere" id="sphere">TIENI</div>
+        </div>
+      `;
+      const sphere = document.getElementById("sphere");
+      const status = document.getElementById("brStatus");
+
+      const down = () => { holding = true; AudioEngine.chime(330, 0.25); };
+      const up = () => {
+        if (holding && wasExpanded) {
+          cycles++;
+          state.scores.calma++;
+          wasExpanded = false;
+          AudioEngine.chime(660, 0.3);
+          status.textContent = `Cicli completati: ${Math.min(cycles, goal)} / ${goal}`; if (cycles >= goal) { clearTimers(); status.textContent = "Ritmo ritrovato. Sblocco Missione 3..."; cleanupTimer = setTimeout(() => { state.step = 2; render(); }, 750); } } holding = false; };  sphere.addEventListener("pointerdown", down); window.addEventListener("pointerup", up, { once: false });  cleanupTimer = setInterval(() => { if (holding) { scale = Math.min(2.25, scale + 0.045); sphere.textContent = "INSPIRA"; if (scale > 1.85) wasExpanded = true; } else { scale = Math.max(0.95, scale - 0.035); sphere.textContent = wasExpanded ? "RILASCIA" : "TIENI"; } sphere.style.transform = `translate(-50\%, -50\%) scale(${scale.toFixed(2)})`;
+      }, 30);
+    }
+
+    function renderMissionStones() {
+      setTheme(2);
+      const labels = ["Paura di sbagliare", "Giudizio altrui", "Controllo totale"];
+      let cleared = 0;
+
+      card.innerHTML = `
+        <div class="tag">Missione 3 di 4 · Lasciar Andare</div>
+        <h2>Le Zavorre</h2>
+        <p>Trascina le <strong>3 pietre</strong> fuori dal cerchio centrale (oppure toccale due volte) per dissolverle.</p>
+        <div class="status-line" id="stStatus">Zavorre liberate: 0 / 3</div>
+        <div class="arena" id="stoneArena">
+          <div class="center-zone"></div>
+        </div>
+      `;
+      const arena = document.getElementById("stoneArena");
+      const status = document.getElementById("stStatus");
+
+      labels.forEach((txt, idx) => {
+        const el = document.createElement("div");
+        el.className = "stone";
+        el.textContent = txt;
+        const angle = (idx / 3) * Math.PI * 2 - Math.PI / 2;
+        let x = 160 + Math.cos(angle) * 42;
+        let y = 155 + Math.sin(angle) * 42;
+        el.style.left = x + "px";
+        el.style.top = y + "px";
+
+        let dragging = false, startX = 0, startY = 0, origX = x, origY = y, taps = 0;
+
+        const clearStone = () => {
+          if (el.classList.contains("cleared")) return;
+          el.classList.add("cleared");
+          cleared++;
+          state.scores.leggerezza++;
+          AudioEngine.chime(587.33 + cleared * 60, 0.28);
+          status.textContent = `Zavorre liberate: ${cleared} / 3`;
+          if (cleared >= 3) {
+            status.textContent = "Spazio alleggerito. Ultima tappa...";
+            cleanupTimer = setTimeout(() => { state.step = 3; render(); }, 750);
+          }
+        };
+
+        el.addEventListener("pointerdown", (e) => {
+          e.preventDefault();
+          dragging = true;
+          el.classList.add("dragging");
+          startX = e.clientX; startY = e.clientY;
+          origX = x; origY = y;
+          taps++;
+          if (taps >= 2) clearStone();
+        });
+
+        window.addEventListener("pointermove", (e) => {
+          if (!dragging) return;
+          x = origX + (e.clientX - startX);
+          y = origY + (e.clientY - startY);
+          el.style.left = x + "px";
+          el.style.top = y + "px";
+          const rect = arena.getBoundingClientRect();
+          const cx = rect.width / 2, cy = rect.height / 2;
+          if (Math.hypot(x - cx, y - cy) > 105) {
+            dragging = false;
+            clearStone();
+          }
+        });
+
+        window.addEventListener("pointerup", () => {
+          dragging = false;
+          el.classList.remove("dragging");
+        });
+
+        arena.appendChild(el);
+      });
+    }
+
+    function renderMissionValues() {
+      setTheme(3);
+      const options = [
+        { key: "presenza", title: "Restare lucido nel presente", sub: "Osservare ciò che accade senza fuggire." },
+        { key: "calma", title: "Proteggere il mio equilibrio", sub: "Rallentare prima di reagire." },
+        { key: "leggerezza", title: "Fare spazio al nuovo", sub: "Lasciare andare ciò che non serve più." }
+      ];
+      card.innerHTML = `
+        <div class="tag">Missione 4 di 4 · Valori</div>
+        <h2>La Scelta</h2>
+        <p>Ora che il rumore è più basso, quale direzione vuoi portare con te fuori da questo schermo?</p>
+        <div class="choices">
+          ${options.map((o, i) => `
+            <button class="choice-btn" data-i="${i}" type="button">
+              <strong>${o.title}</strong><br />
+              <span style="color:var(--muted);font-size:13px;">${o.sub}</span>
+            </button>
+          `).join("")}
+        </div>
+      `;
+      card.querySelectorAll(".choice-btn").forEach((btn) => {
+        btn.onclick = () => {
+          const opt = options[Number(btn.dataset.i)];
+          state.valueChoice = opt.title;
+          state.scores[opt.key] += 2;
+          AudioEngine.chime(783.99, 0.35);
+          state.step = 4;
+          render();
+        };
+      });
+    }
+
+    function renderFinal() {
+      setTheme(3);
+      const { presenza, calma, leggerezza } = state.scores;
+      let profile = {
+        title: "Equilibrio Consapevole",
+        desc: "Hai attraversato le tappe mantenendo un dialogo vivo tra attenzione, respiro e apertura."
+      };
+      if (presenza >= calma && presenza >= leggerezza) {
+        profile = {
+          title: "Mente Presenza",
+          desc: "La tua forza è l'ancoraggio: sai riconoscere il rumore senza farti trascinare via."
+        };
+      } else if (calma >= presenza && calma >= leggerezza) {
+        profile = {
+          title: "Forza Calma",
+          desc: "Trasformi la tensione in ritmo: il tuo primo strumento di cura è la regolazione."
+        };
+      } else if (leggerezza >= presenza && leggerezza >= calma) {
+        profile = {
+          title: "Spirito Leggero",
+          desc: "Hai una naturale spinta a lasciare andare i pesi superflui per fare spazio a ciò che conta."
+        };
+      }
+
+      const who = state.name ? `Riflesso di ${state.name}` : "Il tuo riflesso";
+      const summary = `${who} —${profile.title}. Valore scelto: ${state.valueChoice || "Equilibrio"}.`;
+
+      card.innerHTML = `
+        <div class="tag">Ritratto finale</div>
+        <h2>${who}</h2>
+        <div class="profile-box">
+          <div class="profile-title">${profile.title}</div>
+          <p style="margin-bottom:8px;">${profile.desc}</p>
+          <div style="font-size:13px;color:var(--accent);">Direzione scelta: ${state.valueChoice || "—"}</div>
+        </div>
+        <div class="actions">
+          <button class="primary" id="copyBtn" type="button">Copia riflesso</button>
+          <button id="againBtn" type="button">Ricomincia</button>
+        </div>
+        <div class="status-line" id="copyMsg" style="margin-top:10px;"></div>
+      `;
+      document.getElementById("copyBtn").onclick = async () => {
+        try {
+          await navigator.clipboard.writeText(summary);
+          document.getElementById("copyMsg").textContent = "Riflesso copiato negli appunti.";
+        } catch {
+          document.getElementById("copyMsg").textContent = summary;
+        }
+      };
+      document.getElementById("againBtn").onclick = resetGame;
+    }
+
+    function resetGame() {
+      state = { step: -1, name: "", valueChoice: null, scores: { presenza: 0, calma: 0, leggerezza: 0 } };
+      render();
+    }
+
+    audioBtn.onclick = () => {
+      const on = AudioEngine.toggle();
+      audioBtn.textContent = on ? "Audio: On" : "Audio: Off";
+    };
+    resetBtn.onclick = resetGame;
+
+    render();
+  </script>
+</body>
+</html>
